@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Chicago Business Search</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; color: #1a1a1a; }
+    h1 { margin-bottom: .25rem; }
+    nav a { margin-right: 1rem; }
+    form { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+    input, select, button { padding: .5rem; font-size: 1rem; }
+    button { background: #1b5e8c; color: white; border: none; border-radius: 4px; cursor: pointer; }
+    table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+    th, td { border-bottom: 1px solid #ddd; padding: .5rem; text-align: left; vertical-align: top; }
+    th { background: #1b5e8c; color: white; position: sticky; top: 0; }
+    tr:nth-child(even) { background: #f3f8fc; }
+    .meta { display: flex; justify-content: space-between; align-items: center; margin: .5rem 0; }
+    .pager a { margin: 0 .5rem; }
+  </style>
+</head>
+<body>
+  <h1>Chicago Business Search</h1>
+  <nav><a href="/">Search</a><a href="/stats">Top activities</a></nav>
+
+  <form method="get" action="/">
+    <input name="name"  placeholder="Business name" value="{{ args.get('name','') }}">
+    <input name="owner" placeholder="Owner name"    value="{{ args.get('owner','') }}">
+    <input name="zip"   placeholder="ZIP code"      value="{{ args.get('zip','') }}" size="8">
+    <select name="activity">
+      <option value="">All activities</option>
+      {% for a in activities %}
+        <option value="{{ a.activity_id }}"
+          {% if args.get('activity') == a.activity_id|string %}selected{% endif %}>
+          {{ a.activity_name }}
+        </option>
+      {% endfor %}
+    </select>
+    <button type="submit">Search</button>
+    <a href="/">Clear</a>
+  </form>
+
+  {% set qs = request.query_string.decode() %}
+  <div class="meta">
+    <strong>{{ "{:,}".format(total) }} results</strong>
+    <a href="/export?{{ qs }}">Download CSV</a>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Business</th><th>DBA</th><th>Activity</th>
+        <th>Address</th><th>ZIP</th><th>Owners</th><th>Account #</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td>{{ r.legal_name }}</td>
+        <td>{{ r.dba_name or '' }}</td>
+        <td>{{ r.activity_name or '' }}</td>
+        <td>{{ r.address or '' }}</td>
+        <td>{{ r.zip_code or '' }}</td>
+        <td>{{ r.owners or '' }}</td>
+        <td>{{ r.account_number }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7">No matches.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% set base = qs | replace('page=' ~ page, '') %}
+  <p class="pager">
+    {% if page > 1 %}<a href="/?{{ base }}&page={{ page - 1 }}">&larr; Prev</a>{% endif %}
+    Page {{ page }} of {{ pages }}
+    {% if page < pages %}<a href="/?{{ base }}&page={{ page + 1 }}">Next &rarr;</a>{% endif %}
+  </p>
+</body>
+</html>
