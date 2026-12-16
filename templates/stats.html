@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Top Activities</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; }
+    nav a { margin-right: 1rem; }
+    .row { display: flex; align-items: center; gap: .5rem; margin: .25rem 0; }
+    .label { width: 380px; font-size: .9rem; }
+    .bar { background: #1b5e8c; height: 18px; border-radius: 3px; }
+    .num { font-size: .85rem; color: #555; }
+  </style>
+</head>
+<body>
+  <h1>Top 25 Business Activities</h1>
+  <nav><a href="/">Search</a><a href="/stats">Top activities</a></nav>
+  {% set max_n = rows[0].num_licenses if rows else 1 %}
+  {% for r in rows %}
+    <div class="row">
+      <span class="label">{{ r.activity_name }}</span>
+      <span class="bar" style="width: {{ (r.num_licenses / max_n * 400) | round }}px"></span>
+      <span class="num">{{ "{:,}".format(r.num_licenses) }}</span>
+    </div>
+  {% endfor %}
+</body>
+</html>
