@@ -13,11 +13,11 @@ import pymysql
 from flask import Flask, Response, render_template, request
 
 DB_CONFIG = {
-    "host": "127.0.0.1",
-    "port": 3307,
-    "user": "flaskapp",              # read-only app user (see setup SQL); use "root" only if that works
-    "password":"Password",
-    "database": "businessdb",
+    "host": os.environ.get("DB_HOST", "127.0.0.1"),
+    "port": int(os.environ.get("DB_PORT", "3307")),
+    "user": os.environ.get("DB_USER", "flaskapp"),
+    "password": os.environ.get("DB_PASSWORD", ""),
+    "database": os.environ.get("DB_NAME", "businessdb"),
     "charset": "utf8mb4",
     "cursorclass": pymysql.cursors.DictCursor,  # rows come back as dicts
 }

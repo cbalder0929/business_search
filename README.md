@@ -42,16 +42,13 @@ The index statement assumes you imported `Account Number` as text. If you chose 
 
 ## 3. Configure and start Flask
 
-Check `DB_CONFIG` in [app.py](app.py). It defaults to host `127.0.0.1`, port `3307`, user `flaskapp`, and database `businessdb`. Set the port to the one your server listens on. The current code stores the password as a literal. To use a local password without committing it, change the password entry in `DB_CONFIG` to the following line (`os` is already imported).
-
-```python
-    "password": os.environ["DB_PASSWORD"],
-```
+The connection settings in [app.py](app.py) read environment variables. They default to host `127.0.0.1`, port `3307`, user `flaskapp`, and database `businessdb`. You can override these with `DB_HOST`, `DB_PORT`, `DB_USER`, and `DB_NAME`. The password must be supplied through `DB_PASSWORD`.
 
 Then set the password for this PowerShell session and start the local development server.
 
 ```powershell
 $env:DB_PASSWORD = 'your-local-password'
+$env:DB_PORT = '3307' # Change to your database server's port (often 3306).
 .\.venv\Scripts\python.exe app.py
 ```
 
