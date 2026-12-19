@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Owner contacts · {{ business }}</title>
+  <style>
+    body { margin: 2rem auto; padding: 0 1rem; max-width: 52rem; font: 1rem/1.5 system-ui,sans-serif; color: #172f40; }
+    a { color: #155786; }
+    h1 { font-size: 1.6rem; margin-bottom: 0; }
+    h2 { font-size: 1.1rem; }
+    p { margin-top: .25rem; color: #496171; }
+    main { display: grid; grid-template-columns: 13rem 1fr; gap: 1.5rem; }
+    nav a { display: block; padding: .6rem; border-radius: .35rem; overflow-wrap: anywhere; }
+    nav a[aria-current] { background: #e5f2fa; font-weight: 600; text-decoration: none; }
+    small { display: block; color: #286346; }
+    form { padding: 1.25rem; border: 1px solid #c8d6df; border-radius: .5rem; }
+    label { display: block; font-weight: 600; margin-bottom: 1rem; }
+    input, textarea { display: block; width: 100%; box-sizing: border-box; font: 400 1rem/1.5 system-ui; margin-top: .25rem; padding: .5rem; border: 1px solid #8a9ca8; border-radius: .3rem; }
+    textarea { resize: vertical; }
+    button { font: inherit; padding: .6rem 1rem; background: #1b5e8c; color: white; border: none; border-radius: .3rem; cursor: pointer; }
+    [role=status] { color: #23633d; margin-left: .5rem; }
+    @media(max-width: 640px) { main { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <a href="{{ url_for('index', **filters) }}">← Back to results</a>
+  <h1>{{ business }}</h1>
+  <p>Account #{{ account }}</p>
+  <main>
+    <nav aria-label="Owner contacts">
+      <h2>Owner contacts</h2>
+      {% for key, name in names.items() %}
+        <a href="{{ url_for('contacts', account=account, contact=name, **filters) }}"
+           {% if selected == key %}aria-current="page"{% endif %}>{{ name }}
+           {% if key in records %}<small>Saved</small>{% endif %}</a>
+      {% endfor %}
+      <a href="{{ url_for('contacts', account=account, contact='', **filters) }}">+ Add owner</a>
+    </nav>
+    <form method="post" oninput="this.querySelector('[role=status]').textContent=''">
+      {% if not contact %}<input type="hidden" name="new" value="1">{% endif %}
+      <label>Owner name
+        <input name="contact" required maxlength="200" pattern=".*\S.*" value="{{ names.get(selected, '') }}" {% if selected in names %}readonly{% endif %}>
+      </label>
+      <label>Email
+        <input type="email" name="email" maxlength="254" value="{{ contact.email }}">
+      </label>
+      <label>Phone number
+        <input type="tel" name="phone" maxlength="50" value="{{ contact.phone }}">
+      </label>
+      <label>Last conversation
+        <textarea name="conversation" rows="4" maxlength="10000">{{ contact.conversation }}</textarea>
+      </label>
+      <label>Follow-up steps
+        <textarea name="follow_up" rows="4" maxlength="10000">{{ contact.follow_up }}</textarea>
+      </label>
+      <button type="submit">Save contact</button>
+      <span role="status">{% if request.args.get('saved') and contact %}Contact saved{% endif %}</span>
+    </form>
+  </main>
+</body>
+</html>

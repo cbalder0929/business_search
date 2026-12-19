@@ -12600,7 +12600,8 @@ CREATE TABLE `business_owners` (
   `Legal Name` varchar(255) DEFAULT NULL,
   `Owner First Name` varchar(255) DEFAULT NULL,
   `Owner Middle Initial` varchar(255) DEFAULT NULL,
-  `Owner Last Name` varchar(255) DEFAULT NULL
+  `Owner Last Name` varchar(255) DEFAULT NULL,
+  KEY `idx_owner_account` (`Account Number`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_uca1400_ai_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -19757,6 +19758,7 @@ INSERT INTO `business_owners` VALUES
 (532811,'K. PRESS LLC','KATHERINE','ROXANA','CARVAJAL MORENO');
 /*!40000 ALTER TABLE `business_owners` ENABLE KEYS */;
 UNLOCK TABLES;
+ANALYZE TABLE `business_owners`;
 
 --
 -- Dumping routines for database 'businessdb'

@@ -7,6 +7,10 @@
     body { font-family: system-ui, sans-serif; margin: 2rem; color: #1a1a1a; }
     h1 { margin-bottom: .25rem; }
     nav a { margin-right: 1rem; }
+    nav a[aria-current] { color: #143e59; font-weight: 700; text-decoration-thickness: 3px; text-underline-offset: 5px; }
+    tbody tr.contacted { background: #dcf5e7; box-shadow: inset 4px 0 #197448; }
+    .mark { text-align: center; }
+    .mark input { width: 1.2rem; height: 1.2rem; accent-color: #197448; cursor: pointer; }
     form { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
     input, select, button { padding: .5rem; font-size: 1rem; }
     button { background: #1b5e8c; color: white; border: none; border-radius: 4px; cursor: pointer; }
@@ -20,60 +24,155 @@
 </head>
 <body>
   <h1>Chicago Business Search</h1>
-  <nav><a href="/">Search</a><a href="/stats">Top activities</a></nav>
+  {% if local_data %}<p>Using local CSV data from December 13, 2026.</p>{% endif %}
+  <nav>
+    <a href="/" {% if not only_contacted %}aria-current="page"{% endif %}>Search</a>
+    <a href="/?contacted=1" {% if only_contacted %}aria-current="page"{% endif %}>Contacted</a>
+    <a href="/stats">Top activities</a>
+  </nav>
 
   <form method="get" action="/">
+    {% if only_contacted %}<input type="hidden" name="contacted" value="1">{% endif %}
     <input name="name"  placeholder="Business name" value="{{ args.get('name','') }}">
     <input name="owner" placeholder="Owner name"    value="{{ args.get('owner','') }}">
     <input name="zip"   placeholder="ZIP code"      value="{{ args.get('zip','') }}" size="8">
     <select name="activity">
       <option value="">All activities</option>
       {% for a in activities %}
-        <option value="{{ a.activity_id }}"
-          {% if args.get('activity') == a.activity_id|string %}selected{% endif %}>
+        <option value="{{ a.activity_name }}"
+          {% if activity == a.activity_name %}selected{% endif %}>
           {{ a.activity_name }}
         </option>
       {% endfor %}
     </select>
     <button type="submit">Search</button>
-    <a href="/">Clear</a>
+    <a href="{{ '/?contacted=1' if only_contacted else '/' }}">Clear</a>
   </form>
 
+  <span id="status" role="status"></span>
+  <section id="results">
   {% set qs = request.query_string.decode() %}
   <div class="meta">
-    <strong>{{ "{:,}".format(total) }} results</strong>
+    <strong aria-live="polite">{{ "{:,}".format(total) }} results</strong>
     <a href="/export?{{ qs }}">Download CSV</a>
   </div>
 
   <table>
     <thead>
       <tr>
-        <th>Business</th><th>DBA</th><th>Activity</th>
+        <th>Contacted</th><th>Business</th><th>DBA</th><th>Activity</th>
         <th>Address</th><th>ZIP</th><th>Owners</th><th>Account #</th>
       </tr>
     </thead>
     <tbody>
       {% for r in rows %}
-      <tr>
+      {% set marked = r.account_number|string in contacted %}
+      <tr {% if marked %}class="contacted"{% endif %}>
+        <td class="mark">
+          <input type="checkbox" autocomplete="off" {% if marked %}checked{% endif %}
+                 aria-label="Contacted {{ r.legal_name }} (account {{ r.account_number }})"
+                 data-url="{{ url_for('set_contacted', account=r.account_number) }}">
+        </td>
         <td>{{ r.legal_name }}</td>
         <td>{{ r.dba_name or '' }}</td>
         <td>{{ r.activity_name or '' }}</td>
         <td>{{ r.address or '' }}</td>
         <td>{{ r.zip_code or '' }}</td>
-        <td>{{ r.owners or '' }}</td>
+        <td>{{ r.owners or '' }}
+          <div><a href="{{ url_for('contacts', account=r.account_number) }}?{{ qs }}">Owner contacts</a></div>
+        </td>
         <td>{{ r.account_number }}</td>
       </tr>
       {% else %}
-      <tr><td colspan="7">No matches.</td></tr>
+      <tr><td colspan="8">{% if only_contacted and not contacted %}No businesses marked yet. Check Contacted in Search to add one.{% else %}No matches.{% endif %}</td></tr>
       {% endfor %}
     </tbody>
   </table>
 
-  {% set base = qs | replace('page=' ~ page, '') %}
+  {% set base = request.args.to_dict() %}
+  {% set discarded = base.pop('page', none) %}
   <p class="pager">
-    {% if page > 1 %}<a href="/?{{ base }}&page={{ page - 1 }}">&larr; Prev</a>{% endif %}
+    {% if page > 1 %}<a href="{{ url_for('index', page=page-1, **base) }}">&larr; Prev</a>{% endif %}
     Page {{ page }} of {{ pages }}
-    {% if page < pages %}<a href="/?{{ base }}&page={{ page + 1 }}">Next &rarr;</a>{% endif %}
+    {% if page < pages %}<a href="{{ url_for('index', page=page+1, **base) }}">Next &rarr;</a>{% endif %}
   </p>
+  </section>
+  <script>
+    const form = document.querySelector('form');
+    const results = document.querySelector('#results');
+    const message = document.querySelector('#status');
+    let timer, pending;
+    window.addEventListener('pageshow', event => {
+      if (event.persisted) location.reload();
+    });
+    results.addEventListener('change', async event => {
+      const box = event.target;
+      if (!box.matches('.mark input')) return;
+      const checked = box.checked;
+      const matches = [...results.querySelectorAll('.mark input')]
+        .filter(item => item.dataset.url === box.dataset.url);
+      matches.forEach(item => item.disabled = true);
+      message.textContent = 'Saving…';
+      try {
+        const response = await fetch(box.dataset.url, {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({contacted: checked}), keepalive: true
+        });
+        if (!response.ok) throw new Error();
+        if (form.elements.contacted || !box.isConnected || results.inert) {
+          location.reload();
+          return;
+        }
+        matches.forEach(item => {
+          item.checked = checked;
+          item.closest('tr').classList.toggle('contacted', checked);
+        });
+        message.textContent = '';
+      } catch {
+        box.checked = !checked;
+        message.textContent = 'Could not save contact status. Please try again.';
+      } finally {
+        matches.forEach(item => item.disabled = false);
+      }
+    });
+
+    function scheduleSearch(delay) {
+      clearTimeout(timer);
+      pending?.abort();
+      message.textContent = 'Searching…';
+      results.inert = true;
+      timer = setTimeout(async () => {
+        const controller = new AbortController();
+        pending = controller;
+        const url = new URL(form.action);
+        for (const [key, value] of new FormData(form)) {
+          if (value.trim()) url.searchParams.set(key, value.trim());
+        }
+        try {
+          const response = await fetch(url, {signal: controller.signal});
+          if (!response.ok) throw new Error();
+          const html = await response.text();
+          if (controller.signal.aborted) return;
+          const doc = new DOMParser().parseFromString(html, 'text/html');
+          results.replaceChildren(...doc.querySelector('#results').children);
+          history.replaceState(null, '', url);
+          results.inert = false;
+          message.textContent = '';
+        } catch (error) {
+          if (!controller.signal.aborted) {
+            message.textContent = 'Could not update results. Press Search to retry.';
+          }
+        }
+      }, delay);
+    }
+
+    form.addEventListener('input', event => {
+      scheduleSearch(event.target.tagName === 'SELECT' ? 0 : 300);
+    });
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      scheduleSearch(0);
+    });
+  </script>
 </body>
 </html>
