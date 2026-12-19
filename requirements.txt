@@ -1,2 +1,4 @@
 Flask
 PyMySQL[rsa]
+psycopg[binary]
+gunicorn
